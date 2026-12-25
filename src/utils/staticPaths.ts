@@ -1,5 +1,4 @@
 import { getSections, type SectionT } from './data';
-import { getAllSlugsForSection } from './slugMapping';
 
 export async function generateSectionPaths(locales: string[], includeLocaleParam = false) {
   const paths: Array<{
@@ -12,17 +11,10 @@ export async function generateSectionPaths(locales: string[], includeLocaleParam
       const sections = await getSections(locale);
       
       for (const section of sections) {
-        const sectionId = section.id.toString();
-        // Get all possible slugs for this section
-        const slugVariants = getAllSlugsForSection(sectionId);
-        const localizedSlug = slugVariants.find(s => s.locale === locale)?.slug;
-        
-        const finalSlug = localizedSlug || section.slug;
-        
-        if (finalSlug) {
+        if (section.slug) {
           const params = includeLocaleParam 
-            ? { lang: locale, slug: finalSlug }
-            : { slug: finalSlug };
+            ? { lang: locale, slug: section.slug }
+            : { slug: section.slug };
             
           paths.push({
             params,

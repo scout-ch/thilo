@@ -11,7 +11,9 @@ const startPage = await getStartPage(locale);
 
 // Convert startPage to section-like object for SectionPage component
 const homepageSection: SectionT = {
-  id: startPage.id,
+  // Not a section: its own id could equal that of a real section, and the
+  // language menu would then link there
+  id: 0,
   title: startPage.title,
   content: startPage.content,
   sorting: 0,

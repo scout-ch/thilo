@@ -1,5 +1,5 @@
 import type { APIRoute, GetStaticPaths } from 'astro';
-import { getSections, getStartPage, type SectionT, type StartPageT } from '../../utils/data';
+import { getSections, getStartPage, type SectionT, type PageT } from '../../utils/data';
 import { extractImageUrls } from '../../utils/markdown';
 import { supportedLocales } from '../../i18n';
 
@@ -19,7 +19,7 @@ export interface OfflineImageList {
 export const getStaticPaths: GetStaticPaths = () =>
   supportedLocales.map(locale => ({ params: { locale } }));
 
-function collectImageUrls(sections: SectionT[], startPage: StartPageT): Set<string> {
+function collectImageUrls(sections: SectionT[], startPage: PageT): Set<string> {
   const urls = new Set<string>();
 
   for (const url of extractImageUrls(startPage.content)) urls.add(url);

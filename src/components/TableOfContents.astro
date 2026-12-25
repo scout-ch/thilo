@@ -1,7 +1,6 @@
 ---
 import type { SectionData } from '../utils/sectionMappings';
 import { getTranslations, type Locale } from '../i18n';
-import { getAllSlugsForSection } from '../utils/slugMapping';
 import { localeHomeUrl } from '../utils/urls';
 import AstroLink from './AstroLink.astro';
 
@@ -25,11 +24,7 @@ const t = getTranslations(lang as Locale);
 
 // Helper function to generate section URL based on language (no base prefix — AstroLink adds it)
 function getSectionUrl(section: SectionData, locale: string): string {
-  const slugVariants = getAllSlugsForSection(section.id.toString());
-  const localeSlug = slugVariants.find(s => s.locale === locale)?.slug;
-  const slug = localeSlug || section.slug;
-
-  return locale === 'de' ? `/${slug}` : `/${locale}/${slug}`;
+  return locale === 'de' ? `/${section.slug}` : `/${locale}/${section.slug}`;
 }
 ---
 

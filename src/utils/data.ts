@@ -1,15 +1,23 @@
 // Utility functions for the Thilo Astro app - Strapi Data Fetching
-import { getSlugForLocale, getSectionIdFromSlug } from './slugMapping';
+import { sectionSlug } from './sectionSlug';
 import { slugify } from './slugify';
 
-const BACKEND_URL = import.meta.env.BACKEND_URL || 'https://api.thilo.scouts.ch/';
+const BACKEND_URL = (import.meta.env.BACKEND_URL || 'https://api.thilo.scouts.ch/').replace(/\/$/, '');
 
 const SHOW_DRAFTS = import.meta.env.SHOW_DRAFTS === 'true';
 
-const PUBLICATION_STATE = {
-  LIVE: 'live',
-  PREVIEW: 'preview'
+const STATUS = {
+  PUBLISHED: 'published',
+  DRAFT: 'draft'
 } as const;
+
+// Strapi 5 returns relations and media only when asked to
+const SECTION_QUERY = {
+  'populate[icon]': 'true',
+  'populate[chapters]': 'true',
+  sort: 'sorting:asc',
+  'pagination[pageSize]': '100',
+};
 
 export interface IconT {
   id: number;
@@ -28,7 +36,7 @@ export interface ChapterT {
   slug?: string;
   slug_with_section?: string;
   targets?: TargetT[];
-  published_at?: string | null;
+  publishedAt?: string | null;
 }
 
 export interface TargetT {
@@ -50,14 +58,14 @@ export interface SectionT {
   color_primary_light?: string;
   icon?: IconT;
   chapters: ChapterT[];
-  published_at?: string | null;
+  publishedAt?: string | null;
   // Optional SEO overrides: not in the Strapi schema yet, but picked up
   // automatically for meta tags once the fields are added to the backend
   seo_title?: string;
   seo_description?: string;
 }
 
-export interface StartPageT {
+export interface PageT {
   id: number;
   title: string;
   content: string;
@@ -69,7 +77,11 @@ export interface StartPageT {
 const dataCache = new Map<string, { data: unknown; timestamp: number }>();
 const CACHE_DURATION = 60 * 60 * 1000; // 1 hour
 
-async function fetchFromStrapi<T>(endpoint: string, locale: string = 'de'): Promise<T> {
+async function fetchFromStrapi<T>(
+  endpoint: string,
+  locale: string = 'de',
+  query: Record<string, string> = {}
+): Promise<T> {
   const cacheKey = `${endpoint}-${locale}`;
   const cached = dataCache.get(cacheKey);
 
@@ -77,48 +89,45 @@ async function fetchFromStrapi<T>(endpoint: string, locale: string = 'de'): Prom
     return cached.data as T;
   }
 
-  // Strapi's default publication state is not guaranteed to be "live", so it is
-  // always sent explicitly
-  const publicationState = SHOW_DRAFTS ? PUBLICATION_STATE.PREVIEW : PUBLICATION_STATE.LIVE;
-  const url = `${BACKEND_URL}${endpoint}?_locale=${locale}&_publicationState=${publicationState}`;
-  const response = await fetch(url);
+  // A draft exists for every entry, published or not, so asking for drafts
+  // returns everything in its latest state
+  const status = SHOW_DRAFTS ? STATUS.DRAFT : STATUS.PUBLISHED;
+  const params = new URLSearchParams({ locale, status, ...query });
+  const response = await fetch(`${BACKEND_URL}/api/${endpoint}?${params}`);
 
   if (!response.ok) {
     throw new Error(`Failed to fetch ${endpoint}: ${response.status} ${response.statusText}`);
   }
 
-  const data = await response.json();
+  const { data } = await response.json();
 
-  // Strapi v3 responds with flat arrays/objects; the .data unwrap only kicks
-  // in if the backend is ever upgraded to the v4+ envelope format
-  const processedData = data.data || data;
-
-  dataCache.set(cacheKey, { data: processedData, timestamp: Date.now() });
-  return processedData as T;
+  dataCache.set(cacheKey, { data, timestamp: Date.now() });
+  return data as T;
 }
 
 // Get start page data
-export async function getStartPage(locale: string = 'de'): Promise<StartPageT> {
-  return fetchFromStrapi<StartPageT>('start-page', locale);
+export async function getStartPage(locale: string = 'de'): Promise<PageT> {
+  return fetchFromStrapi<PageT>('start-page', locale);
 }
 
-// Backstop for _publicationState: the backend applies it to sections and their
+export async function getImpressumPage(locale: string = 'de'): Promise<PageT> {
+  return fetchFromStrapi<PageT>('impressum-page', locale);
+}
+
+// Backstop for the status parameter: the backend applies it to sections and their
 // populated chapters, but an unpublished entry must never reach a live build
-function isVisible(entry: { published_at?: string | null }): boolean {
-  return SHOW_DRAFTS || Boolean(entry.published_at);
+function isVisible(entry: { publishedAt?: string | null }): boolean {
+  return SHOW_DRAFTS || Boolean(entry.publishedAt);
 }
 
 // Get all sections
 export async function getSections(locale: string = 'de'): Promise<SectionT[]> {
-  const sections = await fetchFromStrapi<SectionT[]>('sections', locale);
+  const sections = await fetchFromStrapi<SectionT[]>('sections', locale, SECTION_QUERY);
 
   // Add slugs to sections and chapters, and sort chapters by sorting field
   return sections.filter(isVisible).map(section => {
-    const generatedSlug = slugify(section.title);
-    // Use custom slug if available, otherwise use generated slug
-    const customSlug = getSlugForLocale(section.id.toString(), locale);
-    const slug = customSlug || generatedSlug;
-    
+    const slug = sectionSlug(section.title, locale);
+
     return {
       ...section,
       slug,
@@ -132,18 +141,4 @@ export async function getSections(locale: string = 'de'): Promise<SectionT[]> {
         }))
     };
   });
-}
-
-// Get section by slug
-export async function getSectionBySlug(slug: string, locale: string = 'de'): Promise<SectionT | null> {
-  // First try to find by custom slug mapping
-  const sectionId = getSectionIdFromSlug(slug, locale);
-  if (sectionId) {
-    const sections = await getSections(locale);
-    return sections.find(section => section.id.toString() === sectionId) || null;
-  }
-  
-  // Fall back to regular slug matching
-  const sections = await getSections(locale);
-  return sections.find(section => section.slug === slug) || null;
 }

@@ -21,10 +21,10 @@ This is an **Astro SSG** rewrite of the original React app (see `astro-rewrite` 
 
 All content is fetched from Strapi during the build. Key utilities in `src/utils/`:
 
-- **`data.ts`** — typed fetch wrappers (`getSections`, `getStartPage`, `getSectionBySlug`, `searchContent`). Includes an in-memory cache with 1-hour TTL used during the build.
+- **`data.ts`** — typed fetch wrappers (`getSections`, `getStartPage`, `getImpressumPage`) for the Strapi 5 REST API (`/api/...`, `locale`, `status`, explicit `populate`). Includes an in-memory cache with 1-hour TTL used during the build.
 - **`sectionMappings.ts`** — `fetchAllSections()` fetches all supported locales in parallel and builds a cross-locale section mapping keyed by the `sorting` field. Used at build time by the Header and layout to know every section's URL in every language.
 - **`staticPaths.ts`** — `generateSectionPaths(locales, includeLocaleParam)` drives `getStaticPaths()` in page files.
-- **`slugMapping.ts`** — manual slug overrides for a handful of sections that have custom slugs (e.g. `die-pfadi`, `orientieren`). Most slugs are auto-generated via `slugify(title)`.
+- **`sectionSlug.ts`** — builds a section slug from its title, with a per-locale override list for URLs that differ from the title (currently only `orientarsi`).
 
 The `BACKEND_URL` env var defaults to `https://api.thilo.scouts.ch/` if not set.
 
